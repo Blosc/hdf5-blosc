@@ -256,9 +256,21 @@ size_t blosc_filter(unsigned flags, size_t cd_nelmts,
      * NOTE: cd_values[3] contains the uncompressed chunk size.
      * It should not be used in general cases since other filters in the 
      * pipeline can modify the buffer size.
+     *
+     * The header comes from the file and blosc_decompress() does not know how
+     * many bytes are in the input buffer, so check that the chunk holds
+     * the whole header and as many bytes as the header says.
      */
+    if (nbytes < BLOSC_MIN_HEADER_LENGTH) {
+      PUSH_ERR("blosc_filter", H5E_CALLBACK, "Chunk too small for a Blosc header");
+      goto failed;
+    }
     blosc_cbuffer_sizes(*buf, &outbuf_size, &cbytes, &blocksize);
-    assert(cbytes == nbytes);
+    if (cbytes > nbytes) {
+      PUSH_ERR("blosc_filter", H5E_CALLBACK,
+               "Chunk smaller than the compressed size in the Blosc header");
+      goto failed;
+    }
 
 #ifdef BLOSC_DEBUG
     fprintf(stderr,
